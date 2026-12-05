@@ -8,6 +8,12 @@ typedef struct t_winnerData {
 	std::vector<t_winnerData *> loosers;
 }	winnerData;
 
+typedef struct t_looserData {
+	int		value;	
+	winnerData*	winner;
+	size_t		winneridx;
+}
+
 size_t	binaryHelper(size_t lidx, std::vector<winnerData *>&data, winnerData *wd)
 {
 	size_t fidx, midx;
@@ -64,12 +70,8 @@ static void	insertDataLoosers(std::vector<winnerData *>& data)
 	}
 	winnerData *tmp;
 	size_t lidx = 0;
-	//std::cout << "sorting loosers ========> ";
-	//showdata(data);
 	for (size_t i = 0; i < data.size(); i++){
 		if (!data[i]->loosers.empty()){
-			//showdata(data);
-			//std::cout << data[i]->value << " - " << data[i]->loosers.back()->value << std::endl;
 			tmp = data[i]->loosers.back();
 			data[i]->loosers.pop_back();
 			if (i == 0)
@@ -77,16 +79,11 @@ static void	insertDataLoosers(std::vector<winnerData *>& data)
 			else
 			{
 				lidx = i - 1;
-			//	std::cout << "lidx -> " << lidx << std::endl;
 				binaryHelper(lidx, data, tmp);
-			//	std::cout << "no error in binary helper" << std::endl;
 			}
 			i++;
 		}
 	}
-	//std::cout << "sorted: ";
-	//showdata(data);
-	//std::cout << "~~~~sorting loosers completed ~~~~~~~" << std::endl<< std::endl << std::endl;
 }
 
 void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& data){
@@ -96,6 +93,8 @@ void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& dat
 	std::vector<winnerData *>	winners;
 
 	if (dset.size() == 1) {
+		data.push_back(dset[0]->loosers.back());
+		dset[0]->loosers.pop_back();
 		data.push_back(dset[0]);
 		return ;
 	}
@@ -113,9 +112,18 @@ void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& dat
 		idx += 2;
 	}
 	babyjohnson(winners, data);
-	if (idx < dset.size()) binaryInsert(data, dset[idx]);
-	insertDataLoosers(data);
-	//showdata(data);
+	/* create a looser data set with a winner index */
+	std::vector<looserData> loosers;
+	updateLoosersFromWinners(data, loosers, idx);
+
+	/* use v_jseq [1,3,5,11..] indexes to put values into data exclude the index 1 (already done at base case) */
+	/* use binaryHelper to insert in the data -> lidx will be looser's winner index */
+	/* increment each looser's index if inserted location <= looser index*/
+
+	// -> OLD IMP: if (idx < dset.size()) binaryInsert(data, dset[idx]); -> WORKS WITHOUT JACOBSTAL's SEQUENCE
+	// -> OLD IMP: insertDataLoosers(data); -> WORKS WITHOUT JACOBSTAL's SEQUENCE
+
+	showdata(data);
 	return ;
 }
 bool	isSorted(std::vector<winnerData *> data)
@@ -123,6 +131,33 @@ bool	isSorted(std::vector<winnerData *> data)
         for (size_t i = 1; i < data.size(); i++) if (data[i - 1]->value > data[i]->value) return 0;
         return 1;
 }
+std::vector<int> v_jseq;
+void	generateJSeq(size_t totalnums)
+{
+	size_t n = totalnums / 2;
+	v_jseq.push_back(0);
+	v_jseq.push_back(1);
+	size_t indexval;
+	size_t i = 2;
+	while (true)
+	{
+		indexval = v_jseq[i-1] + (2 * v_jseq[i-2]);
+		v_jseq.push_back(indexval);
+		if (indexval > n) break ;
+		i++;
+	}
+	std::cout << "seq: [";
+	for (size_t i = 2; i < v_jseq.size();i++)
+	{
+		std::cout << v_jseq[i];
+		if (i + 1 != v_jseq.size())
+			std::cout << ", ";
+		else
+			std::cout << "]"<< std::endl;
+	}
+	return ;
+}
+
 int main(void)
 {
 	std::vector<winnerData *> data;
@@ -132,9 +167,22 @@ int main(void)
 	bool issorted = true;
 	size_t tested = 0;
 	std::time_t start = std::time(NULL);
+	#define MAX_NUMS 5
+	generateJSeq(MAX_NUMS);
+
+	for (size_t i = 0; i < MAX_NUMS; i++)
+	{
+		winnerData *tmp = new winnerData();
+		tmp->value = std::rand() % 100000;
+		dset.push_back(tmp);
+	}
+	babyjohnson(dset, data);
+	isSorted(data);
+	showdata(data);
+	/*
 	while (std::time(NULL) - start < 30 * 60)
 	{
-		for (size_t i = 0; i < 1234; i++)
+		for (size_t i = 0; i < MAX_NUMS; i++)
 		{
 			winnerData *tmp = new winnerData();
 			tmp->value = std::rand() % 100000;
@@ -154,6 +202,8 @@ int main(void)
 		data.clear();
 		tested++;
 	}
+
 	std::cout << "ALLL GOOD!" << std::endl;
+	*/
 	return 1;
 }
