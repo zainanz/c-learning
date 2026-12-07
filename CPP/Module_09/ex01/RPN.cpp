@@ -4,22 +4,22 @@ static bool	isoperator(char c)
 	return (c == '*' || c == '+' || c == '-' || c == '/');
 }
 
-static int	process_data(std::stack<double>& data, char op)
+static int	process_data(std::list<double>& data, char op)
 {
 	if (data.size() < 2)  return 1;
-	double second = data.top();
-	data.pop();
-	double first = data.top();
-	data.pop();
-	if (op == '+') data.push(first + second);
-	if (op == '*') data.push(first * second);
-	if (op == '-') data.push(first - second);
-	if (op == '/') data.push(first / second);
+	double second = data.back();
+	data.pop_back();
+	double first = data.back();
+	data.pop_back();
+	if (op == '+') data.push_back(first + second);
+	if (op == '*') data.push_back(first * second);
+	if (op == '-') data.push_back(first - second);
+	if (op == '/') data.push_back(first / second);
 	return 0;
 }
 
 void	RPN::run(std::string rawstr){
-	std::stack<double>	sdata;
+	std::list<double>	sdata;
 
 	for (unsigned int i = 0; i < rawstr.size(); i++)
 	{
@@ -28,7 +28,7 @@ void	RPN::run(std::string rawstr){
 			std::cerr << "error: valid values < 10;" << std::endl;
 			return ;
 		}
-		if (isdigit(rawstr[i])) sdata.push(rawstr[i] - '0');
+		if (isdigit(rawstr[i])) sdata.push_back(rawstr[i] - '0');
 		else if (isoperator(rawstr[i])){
 			if (process_data(sdata, rawstr[i])){
 				std::cerr << "Error: invalid input" << std::endl;
@@ -43,7 +43,7 @@ void	RPN::run(std::string rawstr){
 	if (sdata.size() != 1)
 		std::cerr << "error: invalid input" << std::endl;
 	else
-		std::cout << sdata.top() << std::endl;
+		std::cout << sdata.back() << std::endl;
 	return ;
 }
 

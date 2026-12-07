@@ -9,20 +9,19 @@ typedef struct t_winnerData {
 }	winnerData;
 
 typedef struct t_looserData {
-	int		value;	
+	winnerData*	looser;	
 	winnerData*	winner;
 	size_t		winneridx;
-}
+}	looserData;
 
 size_t	binaryHelper(size_t lidx, std::vector<winnerData *>&data, winnerData *wd)
 {
+	if (lidx == -1) lidx = data.size() - 1;
 	size_t fidx, midx;
 	fidx = 0;
 	midx = ((lidx - fidx) / 2) + fidx;
-//	std::cout << "pre helper" << midx << std::endl;
 	while (lidx != fidx)
 	{
-	//	std::cout << "fidx, midx, lidx: " <<fidx << ", " << midx <<", " << lidx<< std::endl;
 		if (wd->value > data[midx]->value)
 			fidx = midx + 1;
 		else
@@ -32,10 +31,8 @@ size_t	binaryHelper(size_t lidx, std::vector<winnerData *>&data, winnerData *wd)
 		}
 		midx = ((lidx - fidx) / 2) + fidx;
 	}
-	//std::cout << "inserting index is at " << midx << std::endl;
 	size_t insertidx = midx;
-	if (data[midx]->value < wd->value)
-		insertidx++;
+	if (data[midx]->value < wd->value) insertidx++;
 	data.insert(data.begin() + insertidx, wd);
 	return insertidx;
 }
@@ -48,7 +45,6 @@ void	binaryInsert(std::vector<winnerData *>& data, winnerData *wd)
 	}
 	size_t lidx;
 
-	//std::cout << "inserting upaired: " << wd->value << std::endl;
 	lidx = data.size() - 1;
 	binaryHelper(lidx, data, wd);
 	return ;	
@@ -56,7 +52,6 @@ void	binaryInsert(std::vector<winnerData *>& data, winnerData *wd)
 
 void showdata(std::vector<winnerData *>& data)
 {
-	std::cout << "data size: " << data.size() << " -> " ;
 	for (size_t i = 0; i < data.size(); i++)
 	{
 		std::cout << data[i]->value << " ";
@@ -86,6 +81,57 @@ static void	insertDataLoosers(std::vector<winnerData *>& data)
 	}
 }
 
+void	updateLoosersFromWinners(std::vector<winnerData*>& data, std::vector<looserData>& loosers, winnerData *unpaired)
+{
+	/*
+	winnerData* looser;	
+	winnerData*	winner;
+	size_t		winneridx;
+	*/
+	looserData tmp;
+	for (size_t i = 0; i < data.size();i++){
+		if (!data[i]->loosers.size()) continue ;
+		tmp.looser = data[i]->loosers.back();
+		tmp.winner = data[i];
+		tmp.winneridx = i;
+		data[i]->loosers.pop_back();
+		loosers.push_back(tmp);
+	}
+	if (unpaired){
+		tmp.looser = unpaired;
+		tmp.winner = NULL;
+		tmp.winneridx = -1;
+		loosers.push_back(tmp);
+	}
+}
+
+void	updateLooserWinnerIndex(std::vector<looserData>& loosers, size_t insertionidx){
+	for (size_t i = 0; i < loosers.size(); i++) if (loosers[i].winner && loosers[i].winneridx >= insertionidx) loosers[i].winneridx++;
+}
+std::vector<int> v_jseq;
+void	addLoosersToData(std::vector<winnerData*>& data, std::vector<looserData>& loosers){
+	size_t	idx = 0;
+	size_t	prev_idx = -1;
+	bool	lastidx = false;
+	size_t i = 2;
+	size_t insertionidx;
+	while(i < v_jseq.size())
+	{
+		idx = v_jseq[i] - 1;
+		if (idx >= loosers.size()){
+			idx = loosers.size() - 1;
+			lastidx = true;
+		}
+		for (size_t j = idx; j >= 0 && j != prev_idx; j--) {
+			insertionidx = binaryHelper(loosers[j].winneridx, data, loosers[j].looser);	
+			updateLooserWinnerIndex(loosers, insertionidx);
+		}
+		prev_idx = idx;
+		if (lastidx) break ;
+		i++;
+	}
+}
+
 void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& data){
 	winnerData					*tmp;
 	int							val;
@@ -93,8 +139,6 @@ void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& dat
 	std::vector<winnerData *>	winners;
 
 	if (dset.size() == 1) {
-		data.push_back(dset[0]->loosers.back());
-		dset[0]->loosers.pop_back();
 		data.push_back(dset[0]);
 		return ;
 	}
@@ -111,27 +155,19 @@ void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& dat
 		winners.push_back(tmp);
 		idx += 2;
 	}
+	winnerData	*unpaired = NULL;
+	if (idx < dset.size()) unpaired = dset[idx];
 	babyjohnson(winners, data);
-	/* create a looser data set with a winner index */
 	std::vector<looserData> loosers;
-	updateLoosersFromWinners(data, loosers, idx);
-
-	/* use v_jseq [1,3,5,11..] indexes to put values into data exclude the index 1 (already done at base case) */
-	/* use binaryHelper to insert in the data -> lidx will be looser's winner index */
-	/* increment each looser's index if inserted location <= looser index*/
-
-	// -> OLD IMP: if (idx < dset.size()) binaryInsert(data, dset[idx]); -> WORKS WITHOUT JACOBSTAL's SEQUENCE
-	// -> OLD IMP: insertDataLoosers(data); -> WORKS WITHOUT JACOBSTAL's SEQUENCE
-
-	showdata(data);
+	updateLoosersFromWinners(data, loosers, unpaired);
+	addLoosersToData(data, loosers);
 	return ;
 }
-bool	isSorted(std::vector<winnerData *> data)
+bool	isSorted(std::vector<winnerData *>& data)
 {
         for (size_t i = 1; i < data.size(); i++) if (data[i - 1]->value > data[i]->value) return 0;
         return 1;
 }
-std::vector<int> v_jseq;
 void	generateJSeq(size_t totalnums)
 {
 	size_t n = totalnums / 2;
@@ -157,53 +193,53 @@ void	generateJSeq(size_t totalnums)
 	}
 	return ;
 }
-
+#include <sys/time.h>
 int main(void)
 {
 	std::vector<winnerData *> data;
 	std::vector<winnerData *> dset;
-	std::srand(time(0));
-
+	timeval start, end;
 	bool issorted = true;
 	size_t tested = 0;
-	std::time_t start = std::time(NULL);
-	#define MAX_NUMS 5
-	generateJSeq(MAX_NUMS);
+	long time_us;
+	#define MAX_NUMS 3001
 
+	std::srand(time(0));
+	time_t t_start = std::time(NULL);
+	generateJSeq(MAX_NUMS);
 	for (size_t i = 0; i < MAX_NUMS; i++)
 	{
 		winnerData *tmp = new winnerData();
 		tmp->value = std::rand() % 100000;
 		dset.push_back(tmp);
 	}
-	babyjohnson(dset, data);
-	isSorted(data);
-	showdata(data);
-	/*
-	while (std::time(NULL) - start < 30 * 60)
+	while (std::time(NULL) - t_start < 30 * 60)
 	{
-		for (size_t i = 0; i < MAX_NUMS; i++)
-		{
-			winnerData *tmp = new winnerData();
-			tmp->value = std::rand() % 100000;
-			dset.push_back(tmp);
-		}
+		for (size_t i = 0; i < dset.size(); i++) dset[i]->value = std::rand() % 100000;
+    	gettimeofday(&start, NULL);
 		babyjohnson(dset, data);
+    	gettimeofday(&end, NULL);
+		time_us = (end.tv_sec - start.tv_sec) * 1000000L + (end.tv_usec - start.tv_usec);
 		issorted = isSorted(data);
-		std::cout << "isSorted: " << tested << std::endl;
+		std::cout << "isSorted: " << tested << " - time taken: " << time_us << " us" << std::endl;
 		if (!issorted) {
 			showdata(dset);
 			showdata(data);
 			std::cerr << "ERROR OCCURED UNSORTED DATA" << std::endl;
 			exit(1);
 		}
-		for (size_t i = 0; i < dset.size(); i++) delete dset[i];
-		dset.clear();
+		if (data.size() != dset.size()){
+			showdata(dset);
+			showdata(data);
+			std::cerr << "Error: data's and dset's size is not the same." << std::endl;
+			exit(1);
+		}
 		data.clear();
 		tested++;
 	}
-
+	for (size_t i = 0; i < dset.size(); i++) delete dset[i];
+	data.clear();
+	dset.clear();
 	std::cout << "ALLL GOOD!" << std::endl;
-	*/
 	return 1;
 }
