@@ -1,10 +1,10 @@
 CXX = c++
 CXXFLAGS = -Wall -Werror -Wextra -std=c++98
-SRC = maptest.cpp 
+SRC = main.cpp BitcoinExchange.cpp
 O = obj/
 OBJ = ${SRC:%.cpp=${O}%.o}
 DEP = ${OBJ:.o=.d}
-NAME = ./a.out 
+NAME = ./btc
 
 all: ${NAME}
 
