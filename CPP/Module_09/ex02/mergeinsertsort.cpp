@@ -1,4 +1,5 @@
 #include <iostream>
+#include <cstdlib>
 #include <ctime>
 
 #include <vector>
@@ -16,7 +17,7 @@ typedef struct t_looserData {
 
 size_t	binaryHelper(size_t lidx, std::vector<winnerData *>&data, winnerData *wd)
 {
-	if (lidx == -1) lidx = data.size() - 1;
+	if (lidx == (size_t)-1) lidx = data.size() - 1;
 	size_t fidx, midx;
 	fidx = 0;
 	midx = ((lidx - fidx) / 2) + fidx;
@@ -37,19 +38,6 @@ size_t	binaryHelper(size_t lidx, std::vector<winnerData *>&data, winnerData *wd)
 	return insertidx;
 }
 
-void	binaryInsert(std::vector<winnerData *>& data, winnerData *wd)
-{
-	if (data.size() == 0){
-		data.push_back(wd);
-		return ;
-	}
-	size_t lidx;
-
-	lidx = data.size() - 1;
-	binaryHelper(lidx, data, wd);
-	return ;	
-}
-
 void showdata(std::vector<winnerData *>& data)
 {
 	for (size_t i = 0; i < data.size(); i++)
@@ -57,28 +45,6 @@ void showdata(std::vector<winnerData *>& data)
 		std::cout << data[i]->value << " ";
 	}
 	std::cout << std::endl << std::endl;
-}
-static void	insertDataLoosers(std::vector<winnerData *>& data)
-{
-	if (data.size() == 0){
-		return ;
-	}
-	winnerData *tmp;
-	size_t lidx = 0;
-	for (size_t i = 0; i < data.size(); i++){
-		if (!data[i]->loosers.empty()){
-			tmp = data[i]->loosers.back();
-			data[i]->loosers.pop_back();
-			if (i == 0)
-				data.insert(data.begin(), tmp);
-			else
-			{
-				lidx = i - 1;
-				binaryHelper(lidx, data, tmp);
-			}
-			i++;
-		}
-	}
 }
 
 void	updateLoosersFromWinners(std::vector<winnerData*>& data, std::vector<looserData>& loosers, winnerData *unpaired)
@@ -122,7 +88,7 @@ void	addLoosersToData(std::vector<winnerData*>& data, std::vector<looserData>& l
 			idx = loosers.size() - 1;
 			lastidx = true;
 		}
-		for (size_t j = idx; j >= 0 && j != prev_idx; j--) {
+		for (size_t j = idx; j != prev_idx; j--) {
 			insertionidx = binaryHelper(loosers[j].winneridx, data, loosers[j].looser);	
 			updateLooserWinnerIndex(loosers, insertionidx);
 		}
@@ -134,7 +100,6 @@ void	addLoosersToData(std::vector<winnerData*>& data, std::vector<looserData>& l
 
 void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& data){
 	winnerData					*tmp;
-	int							val;
 	size_t						idx;
 	std::vector<winnerData *>	winners;
 
