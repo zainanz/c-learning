@@ -1,21 +1,30 @@
 #include <iostream>
 #include <cstdlib>
-#include <ctime>
+#include <sys/time.h>
+#include <iomanip>
 
+#include <deque>
 #include <vector>
 
-typedef struct t_winnerData {
-	int	value;
-	std::vector<t_winnerData *> loosers;
-}	winnerData;
+typedef struct t_vc_winnerData {
+	int							value;
+	std::vector<t_vc_winnerData *> loosers;
+} vc_winnerData;
 
-typedef struct t_looserData {
-	winnerData*	looser;	
-	winnerData*	winner;
+typedef struct t_dq_winnerData {
+	int							value;
+	std::deque<t_dq_winnerData *> loosers;
+} dq_winnerData;
+
+template <typename T>
+struct looserData {
+	T*	looser;	
+	T*	winner;
 	size_t		winneridx;
-}	looserData;
+};
 
-size_t	binaryHelper(size_t lidx, std::vector<winnerData *>&data, winnerData *wd)
+template<typename Container, typename Winner>
+size_t	binaryHelper(size_t lidx, Container& data, Winner *wd)
 {
 	if (lidx == (size_t)-1) lidx = data.size() - 1;
 	size_t fidx, midx;
@@ -37,24 +46,20 @@ size_t	binaryHelper(size_t lidx, std::vector<winnerData *>&data, winnerData *wd)
 	data.insert(data.begin() + insertidx, wd);
 	return insertidx;
 }
-
-void showdata(std::vector<winnerData *>& data)
+template <typename Container>
+void showdata(Container& data)
 {
 	for (size_t i = 0; i < data.size(); i++)
 	{
 		std::cout << data[i]->value << " ";
 	}
-	std::cout << std::endl << std::endl;
+	std::cout << std::endl;
 }
 
-void	updateLoosersFromWinners(std::vector<winnerData*>& data, std::vector<looserData>& loosers, winnerData *unpaired)
+template <typename Container, typename LooserContainer, typename Winner>
+void	updateLoosersFromWinners(Container& data, LooserContainer& loosers, Winner *unpaired)
 {
-	/*
-	winnerData* looser;	
-	winnerData*	winner;
-	size_t		winneridx;
-	*/
-	looserData tmp;
+	looserData<Winner> tmp;
 	for (size_t i = 0; i < data.size();i++){
 		if (!data[i]->loosers.size()) continue ;
 		tmp.looser = data[i]->loosers.back();
@@ -71,11 +76,13 @@ void	updateLoosersFromWinners(std::vector<winnerData*>& data, std::vector<looser
 	}
 }
 
-void	updateLooserWinnerIndex(std::vector<looserData>& loosers, size_t insertionidx){
+template <typename LooserContainer>
+void	updateLooserWinnerIndex(LooserContainer& loosers, size_t insertionidx){
 	for (size_t i = 0; i < loosers.size(); i++) if (loosers[i].winner && loosers[i].winneridx >= insertionidx) loosers[i].winneridx++;
 }
 std::vector<int> v_jseq;
-void	addLoosersToData(std::vector<winnerData*>& data, std::vector<looserData>& loosers){
+template <typename Container, typename LooserContainer, typename Winner>
+void	addLoosersToData(Container& data, LooserContainer& loosers){
 	size_t	idx = 0;
 	size_t	prev_idx = -1;
 	bool	lastidx = false;
@@ -89,8 +96,8 @@ void	addLoosersToData(std::vector<winnerData*>& data, std::vector<looserData>& l
 			lastidx = true;
 		}
 		for (size_t j = idx; j != prev_idx; j--) {
-			insertionidx = binaryHelper(loosers[j].winneridx, data, loosers[j].looser);	
-			updateLooserWinnerIndex(loosers, insertionidx);
+			insertionidx = binaryHelper<Container, Winner>(loosers[j].winneridx, data, loosers[j].looser);	
+			updateLooserWinnerIndex<LooserContainer>(loosers, insertionidx);
 		}
 		prev_idx = idx;
 		if (lastidx) break ;
@@ -98,10 +105,11 @@ void	addLoosersToData(std::vector<winnerData*>& data, std::vector<looserData>& l
 	}
 }
 
-void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& data){
-	winnerData					*tmp;
-	size_t						idx;
-	std::vector<winnerData *>	winners;
+template<typename Container, typename LooserContainer, typename Winner>
+void	babyjohnson(Container& dset, Container& data){
+	Winner		*tmp;
+	size_t		idx;
+	Container	winners;
 
 	if (dset.size() == 1) {
 		data.push_back(dset[0]);
@@ -120,15 +128,17 @@ void	babyjohnson(std::vector<winnerData *>& dset, std::vector<winnerData *>& dat
 		winners.push_back(tmp);
 		idx += 2;
 	}
-	winnerData	*unpaired = NULL;
+	Winner	*unpaired = NULL;
 	if (idx < dset.size()) unpaired = dset[idx];
-	babyjohnson(winners, data);
-	std::vector<looserData> loosers;
-	updateLoosersFromWinners(data, loosers, unpaired);
-	addLoosersToData(data, loosers);
+	babyjohnson<Container, LooserContainer, Winner>(winners, data);
+	LooserContainer loosers;
+	updateLoosersFromWinners<Container, LooserContainer, Winner>(data, loosers, unpaired);
+	addLoosersToData<Container, LooserContainer, Winner>(data, loosers);
 	return ;
 }
-bool	isSorted(std::vector<winnerData *>& data)
+
+template <typename Container>
+bool	isSorted(Container& data)
 {
         for (size_t i = 1; i < data.size(); i++) if (data[i - 1]->value > data[i]->value) return 0;
         return 1;
@@ -147,64 +157,71 @@ void	generateJSeq(size_t totalnums)
 		if (indexval > n) break ;
 		i++;
 	}
-	std::cout << "seq: [";
-	for (size_t i = 2; i < v_jseq.size();i++)
-	{
-		std::cout << v_jseq[i];
-		if (i + 1 != v_jseq.size())
-			std::cout << ", ";
-		else
-			std::cout << "]"<< std::endl;
-	}
 	return ;
 }
-#include <sys/time.h>
-int main(void)
+template <typename Container, typename Winner>
+int fill_container(Container& data_set, int argc, char *argv[])
 {
-	std::vector<winnerData *> data;
-	std::vector<winnerData *> dset;
+	int		val;
+	char	*endptr;
+	for (int i = 1; i < argc; i++)
+	{
+		if (argv[i][0] == 0){
+			 return 1;
+		}
+		val = std::strtol(argv[i], &endptr, 10);
+		if (endptr && *endptr != ' ' && *endptr != 0) {
+			return 1; 
+		}
+		Winner *tmp = new Winner();
+		tmp->value = val;
+		data_set.push_back(tmp);
+	}
+	return 0;
+}
+template <typename Container, typename LooserContainer, typename Winner>
+int	runTest(int argc, char*argv[], std::string name, int showvalues)
+{
 	timeval start, end;
+	double	time_us;
 	bool issorted = true;
-	size_t tested = 0;
-	long time_us;
-	#define MAX_NUMS 3001
-
-	std::srand(time(0));
-	time_t t_start = std::time(NULL);
-	generateJSeq(MAX_NUMS);
-	for (size_t i = 0; i < MAX_NUMS; i++)
-	{
-		winnerData *tmp = new winnerData();
-		tmp->value = std::rand() % 100000;
-		dset.push_back(tmp);
+	Container data, dset;
+	if (fill_container<Container, Winner>(dset, argc, argv)) {
+		dset.clear();
+		std::cerr << "Invalid value passed" << std::endl;
+		return 1;
 	}
-	while (std::time(NULL) - t_start < 30 * 60)
+    gettimeofday(&start, NULL);
+	babyjohnson<Container, LooserContainer, Winner>(dset, data);
+    gettimeofday(&end, NULL);
+	time_us = (end.tv_sec - start.tv_sec) * 1000000.0 + (end.tv_usec - start.tv_usec);
+	issorted = isSorted(data);
+	if (showvalues)
 	{
-		for (size_t i = 0; i < dset.size(); i++) dset[i]->value = std::rand() % 100000;
-    	gettimeofday(&start, NULL);
-		babyjohnson(dset, data);
-    	gettimeofday(&end, NULL);
-		time_us = (end.tv_sec - start.tv_sec) * 1000000L + (end.tv_usec - start.tv_usec);
-		issorted = isSorted(data);
-		std::cout << "isSorted: " << tested << " - time taken: " << time_us << " us" << std::endl;
-		if (!issorted) {
-			showdata(dset);
-			showdata(data);
-			std::cerr << "ERROR OCCURED UNSORTED DATA" << std::endl;
-			exit(1);
-		}
-		if (data.size() != dset.size()){
-			showdata(dset);
-			showdata(data);
-			std::cerr << "Error: data's and dset's size is not the same." << std::endl;
-			exit(1);
-		}
-		data.clear();
-		tested++;
+		std::cout << "Before : ";
+		showdata(dset);
+		std::cout << "After: ";
+		showdata(data);
 	}
+	int ret = 0;
+	if (!issorted) {
+		std::cerr << "ERROR OCCURED UNSORTED DATA" << std::endl;
+		ret = 1;
+	}
+	if (data.size() != dset.size()){
+		std::cerr << "Error: data's and dset's size is not the same." << std::endl;
+		ret = 1;
+	}
+	std::cout << "Time to process a range of " << data.size() << " elements with std::" << name << " : " << time_us << " us" << std::endl;
 	for (size_t i = 0; i < dset.size(); i++) delete dset[i];
 	data.clear();
-	dset.clear();
-	std::cout << "ALLL GOOD!" << std::endl;
+	return ret;
+}
+int main(int argc, char* argv[])
+{
+	if (argc == 1) return 0;
+	generateJSeq(argc);
+	if (runTest<std::vector<vc_winnerData*>, std::vector<looserData<vc_winnerData> >, vc_winnerData>(argc, argv, "vector", true)) return 1;
+	if (runTest<std::deque<dq_winnerData*>, std::deque<looserData<dq_winnerData> >, dq_winnerData>(argc, argv, "deque", false)) return 1;
 	return 1;
 }
